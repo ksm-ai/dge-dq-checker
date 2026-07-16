@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DQ Rule Book Compliance Checker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --page:#0a1633; --surface:#0f2148; --surface2:#142a58; --surface3:#1a3468;
+  --border:rgba(255,255,255,.12); --hairline:rgba(255,255,255,.08);
+  --ink:#ffffff; --ink2:#b9c6e4; --muted:#7e8db3;
+  --accent:#3987e5; --accent-soft:rgba(57,135,229,.18);
+  --good:#0ca30c; --warn:#fab219; --crit:#d03b3b;
+  --good-soft:rgba(12,163,12,.16); --warn-soft:rgba(250,178,25,.16); --crit-soft:rgba(208,59,59,.16);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--page);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
+header.app{padding:34px 0 10px;border-bottom:1px solid var(--border);margin-bottom:26px}
+.kicker{color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;margin:0 0 8px}
+h1{font-size:26px;letter-spacing:.06em;text-transform:uppercase;font-weight:800;margin:0 0 6px}
+.sub{color:var(--ink2);margin:0 0 18px;max-width:70ch}
+h2{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink2);font-weight:700;margin:34px 0 14px}
+h2 .n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;margin-right:10px;letter-spacing:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+.card h3{margin:0 0 2px;font-size:14px}
+.card .req{font-size:10px;font-weight:700;letter-spacing:.12em;padding:2px 7px;border-radius:20px;vertical-align:2px;margin-left:6px}
+.req.must{background:var(--crit-soft);color:#f2a6a6;border:1px solid rgba(208,59,59,.4)}
+.req.opt{background:var(--accent-soft);color:#9cc4f2;border:1px solid rgba(57,135,229,.4)}
+.card p.hint{color:var(--muted);font-size:12px;margin:6px 0 12px;min-height:32px}
+.filebtn{display:block;border:1.5px dashed var(--border);border-radius:8px;padding:14px 12px;text-align:center;color:var(--ink2);cursor:pointer;transition:.15s;font-size:13px}
+.filebtn:hover{border-color:var(--accent);color:#fff;background:var(--accent-soft)}
+.filebtn input{display:none}
+.fstatus{font-size:12px;color:var(--muted);margin-top:10px;word-break:break-word}
+.fstatus.ok{color:#8fd694}
+.fstatus.err{color:#f2a6a6}
+.mapping{margin-top:12px;display:none}
+.mapping.show{display:block}
+.maprow{display:flex;align-items:center;gap:8px;margin:6px 0}
+.maprow label{flex:0 0 42%;font-size:12px;color:var(--ink2)}
+.maprow label b{color:var(--warn)}
+select,input[type=number],input[type=text]{width:100%;background:var(--surface2);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:7px 9px;font-size:12.5px;font-family:inherit}
+select:focus,input:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.setting label{display:block;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.setting .note{font-size:11px;color:var(--muted);margin-top:6px}
+.radio-row{display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:var(--ink2)}
+.radio-row label{display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin:0;font-size:12.5px}
+.radio-row input{width:auto;margin-top:2px}
+details.adv{margin-top:16px;border:1px solid var(--hairline);border-radius:8px;padding:10px 14px;background:var(--surface)}
+details.adv summary{cursor:pointer;color:var(--ink2);font-size:12.5px;font-weight:600}
+.thr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 10px}
+button{font-family:inherit;font-size:13.5px;font-weight:700;border-radius:8px;padding:12px 22px;cursor:pointer;border:1px solid var(--border);letter-spacing:.02em}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#2a78d6}
+button.ghost{background:transparent;color:var(--ink2)}
+button.ghost:hover{border-color:var(--accent);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+#run-msg{color:#f2a6a6;font-size:12.5px;margin:4px 0 0;white-space:pre-line}
+/* results */
+#results{display:none;margin-top:34px}
+.banner{background:linear-gradient(135deg,#10245080,#0f214800),var(--surface);border:1px solid var(--border);border-radius:12px;padding:26px 26px 22px;position:relative;overflow:hidden}
+.banner:before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--accent)}
+.banner .btitle{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;margin:0 0 2px}
+.banner .bsub{color:var(--muted);font-size:12px;margin:0 0 18px;text-transform:uppercase;letter-spacing:.08em}
+.hero-row{display:flex;flex-wrap:wrap;gap:34px;align-items:center}
+.hero-num{font-size:58px;font-weight:800;line-height:1}
+.hero-num small{font-size:20px;color:var(--muted);font-weight:700}
+.hero-cap{color:var(--ink2);font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin-top:6px}
+.badge{font-size:14px;font-weight:800;letter-spacing:.1em;padding:10px 18px;border-radius:8px;text-transform:uppercase;display:inline-flex;align-items:center;gap:9px}
+.badge.ready{background:var(--good-soft);border:1px solid var(--good);color:#9fe0a0}
+.badge.notready{background:var(--crit-soft);border:1px solid var(--crit);color:#f2a6a6}
+.hero-side{margin-left:auto;text-align:right}
+.hero-side .comp{font-size:26px;font-weight:800}
+.hero-side .cap{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em;margin-top:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:16px}
+.tile{background:var(--surface);padding:16px 16px 14px;display:flex;flex-direction:column;gap:5px}
+.tile .tname{font-size:12.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.tile .treq{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;min-height:26px}
+.tile .tile-pct{font-size:31px;font-weight:800;line-height:1.05;margin-top:2px}
+.tile .tile-detail{font-size:11.5px;color:var(--ink2);min-height:28px}
+.meter{height:6px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:4px 0 8px}
+.meter i{display:block;height:100%;border-radius:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.08em;padding:4px 10px;border-radius:20px;width:max-content}
+.chip.pass{background:var(--good-soft);color:#9fe0a0;border:1px solid var(--good)}
+.chip.fail{background:var(--crit-soft);color:#f2a6a6;border:1px solid var(--crit)}
+.chip.na{background:rgba(255,255,255,.08);color:var(--muted);border:1px solid var(--border)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+.panel h3{margin:0 0 10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+.checkrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--hairline);font-size:13px;align-items:center}
+.checkrow:last-child{border-bottom:0}
+.checkrow .cv{font-weight:700}
+ul.flist{margin:6px 0;padding-left:18px;color:var(--ink2);font-size:12.5px}
+ul.flist li{margin:4px 0}
+ul.flist .cnt{color:var(--muted)}
+details.gap{border:1px solid var(--border);border-radius:10px;background:var(--surface);margin-top:10px;overflow:hidden}
+details.gap summary{cursor:pointer;padding:13px 16px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:10px}
+details.gap summary .chip{margin-left:auto}
+details.gap .gbody{padding:2px 16px 16px;color:var(--ink2);font-size:12.5px;max-height:420px;overflow:auto}
+table.gt{width:100%;border-collapse:collapse;font-size:12px}
+table.gt th{text-align:left;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:10.5px;padding:6px 8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface)}
+table.gt td{padding:6px 8px;border-bottom:1px solid var(--hairline);font-variant-numeric:tabular-nums}
+table.gt td.bad{color:#f2a6a6;font-weight:700}
+table.gt td.okc{color:#9fe0a0}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+.pill{display:inline-block;background:var(--surface3);border:1px solid var(--border);border-radius:14px;padding:1px 9px;margin:2px 3px 2px 0;font-size:11.5px}
+footer{margin-top:60px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--hairline);padding-top:14px}
+.lock{color:#8fd694}
+@media print{body{background:#fff;color:#000}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="app">
+  <p class="kicker">DGE Submission · Data Quality</p>
+  <h1>DQ Rule Book Compliance Checker</h1>
+  <p class="sub">Validates a DQ Rule Catalogue against the six dimension targets — Completeness, Uniqueness, Timeliness, Validity, Consistency, Accuracy — using your DMT catalogs as reference, and produces a submission scorecard with gap drill-down.</p>
+</header>
+
+<h2><span class="n">1</span>Upload inputs</h2>
+<div class="cards">
+  <div class="card" id="card-rulebook">
+    <h3>DQ Rule Catalogue<span class="req must">REQUIRED</span></h3>
+    <p class="hint">The validation candidate — one row per DQ rule (e.g. C.2.1 DQ Rule Catalogue).</p>
+    <label class="filebtn">⬆ Choose .xlsx / .csv<input type="file" id="file-rulebook" accept=".xlsx,.xlsm,.xltx,.xls,.csv" data-testid="file-rulebook"></label>
+    <div class="fstatus" id="status-rulebook">No file loaded.</div>
+    <div class="mapping" id="map-rulebook"></div>
+  </div>
+  <div class="card" id="card-attrcat">
+    <h3>Data Attributes Catalog<span class="req opt">RECOMMENDED</span></h3>
+    <p class="hint">Defines the CDE universe per table — B.1.3 DMT Data Attributes (CDE Flag Y/N).</p>
+    <label class="filebtn">⬆ Choose .xlsx / .csv<input type="file" id="file-attrcat" accept=".xlsx,.xlsm,.xltx,.xls,.csv" data-testid="file-attrcat"></label>
+    <div class="fstatus" id="status-attrcat">No file loaded — CDEs will be derived from the rule book itself (self-referential).</div>
+    <div class="mapping" id="map-attrcat"></div>
+  </div>
+  <div class="card" id="card-tablecat">
+    <h3>Data Tables Catalog<span class="req opt">RECOMMENDED</span></h3>
+    <p class="hint">Valid table IDs — B.1.2 DMT Data Tables / Data Assets Inventory.</p>
+    <label class="filebtn">⬆ Choose .xlsx / .csv<input type="file" id="file-tablecat" accept=".xlsx,.xlsm,.xltx,.xls,.csv" data-testid="file-tablecat"></label>
+    <div class="fstatus" id="status-tablecat">No file loaded — table references will not be validated.</div>
+    <div class="mapping" id="map-tablecat"></div>
+  </div>
+  <div class="card" id="card-syscat">
+    <h3>Source System Catalog<span class="req opt">OPTIONAL</span></h3>
+    <p class="hint">Valid source system IDs — B.1.1 DMT Data Source System.</p>
+    <label class="filebtn">⬆ Choose .xlsx / .csv<input type="file" id="file-syscat" accept=".xlsx,.xlsm,.xltx,.xls,.csv" data-testid="file-syscat"></label>
+    <div class="fstatus" id="status-syscat">No file loaded — source system references will not be validated.</div>
+    <div class="mapping" id="map-syscat"></div>
+  </div>
+</div>
+
+<h2><span class="n">2</span>Sprint expectations</h2>
+<div class="settings">
+  <div class="card setting">
+    <label for="exp-tables">Expected table count for this sprint</label>
+    <input type="number" id="exp-tables" min="0" placeholder="e.g. 224 — from the sprint plan">
+    <p class="note">Compared against distinct in-scope tables covered by the rule book.</p>
+  </div>
+  <div class="card setting">
+    <label for="exp-cdes">Expected CDE count for this sprint</label>
+    <input type="number" id="exp-cdes" min="0" placeholder="e.g. 1491 — from the sprint plan">
+    <p class="note">Compared against the CDE universe used for scoring.</p>
+  </div>
+  <div class="card setting">
+    <label for="sprint-label">Sprint / submission label (optional)</label>
+    <input type="text" id="sprint-label" placeholder="e.g. Sprint 1 — Phase 2">
+    <p class="note">Shown on the scorecard and in the exported report.</p>
+  </div>
+  <div class="card setting">
+    <label>Sprint scope = which tables?</label>
+    <div class="radio-row">
+      <label><input type="radio" name="scope" value="rulebook" checked> Tables referenced in the rule book (validated against the tables catalog)</label>
+      <label><input type="radio" name="scope" value="catalog" id="scope-catalog"> All tables in the tables catalog</label>
+    </div>
+  </div>
+</div>
+<details class="adv">
+  <summary>Advanced — thresholds &amp; rule filters</summary>
+  <div class="thr-grid">
+    <div class="setting"><label>Completeness target %</label><input type="number" id="thr-completeness" value="100" min="0" max="100"></div>
+    <div class="setting"><label>Uniqueness table coverage %</label><input type="number" id="thr-uniqueness" value="100" min="0" max="100"></div>
+    <div class="setting"><label>Timeliness table coverage %</label><input type="number" id="thr-timeliness" value="100" min="0" max="100"></div>
+    <div class="setting"><label>Validity per-table %</label><input type="number" id="thr-validity" value="90" min="0" max="100"></div>
+    <div class="setting"><label>Consistency per-table %</label><input type="number" id="thr-consistency" value="50" min="0" max="100"></div>
+    <div class="setting"><label>Accuracy per-table %</label><input type="number" id="thr-accuracy" value="50" min="0" max="100"></div>
+  </div>
+  <div style="margin-top:12px"><label style="font-size:12.5px;color:var(--ink2);display:flex;gap:8px;align-items:center"><input type="checkbox" id="only-active" checked style="width:auto"> Count only rules with Status = “Active” (when a Status column is mapped)</label></div>
+</details>
+
+<div class="actions">
+  <button class="primary" id="btn-run" data-testid="btn-run">Run compliance check</button>
+  <button class="ghost" id="btn-demo" data-testid="btn-demo">Load demo data</button>
+  <button class="ghost" id="btn-template">Download input template</button>
+</div>
+<div id="run-msg"></div>
+
+<div id="results">
+  <div class="banner">
+    <p class="btitle">DQ rules implemented across <span id="b-scope-n">–</span> sprint tables</p>
+    <p class="bsub" id="b-sub">DQ rules vs datasets in scope</p>
+    <div class="hero-row">
+      <div>
+        <div class="hero-num"><span id="dims-met" data-testid="dims-met">–</span><small> / 6</small></div>
+        <div class="hero-cap">dimension targets met</div>
+      </div>
+      <div><span class="badge" id="overall-badge" data-testid="overall-badge">–</span></div>
+      <div class="hero-side">
+        <div class="comp" id="composite" data-testid="composite">–</div>
+        <div class="cap" title="Mean of per-dimension attainment: CDE coverage (Completeness), table coverage (Uniqueness, Timeliness), share of tables meeting the threshold (Validity, Consistency, Accuracy)">composite coverage ⓘ</div>
+      </div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <h3>Common checks</h3>
+      <div id="common-checks"></div>
+    </div>
+    <div class="panel">
+      <h3>Catalog cross-check findings <span id="findings-count" data-testid="findings-count" style="color:var(--warn)"></span></h3>
+      <div id="findings"></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h3>Warnings &amp; notes</h3>
+    <ul class="flist" id="warnings"></ul>
+  </div>
+
+  <h2 style="margin-top:30px"><span class="n">3</span>Gap drill-down</h2>
+  <div id="gaps"></div>
+
+  <div class="actions" style="margin-top:26px">
+    <button class="primary" id="btn-export" data-testid="btn-export">⬇ Export Excel report</button>
+    <button class="ghost" onclick="window.print()">Print / PDF</button>
+  </div>
+</div>
+
+<footer>
+  <span class="lock">🔒 All processing happens locally in your browser — uploaded files are never sent to any server.</span><br>
+  Dimension targets: Completeness 100% of CDEs · Uniqueness ≥1 rule/table · Timeliness ≥1 rule/table · Validity ≥90% of CDEs per table · Consistency ≥50% per table · Accuracy ≥50% per table.
+</footer>
+</div>
+
+<script>
+'use strict';
+/* ---------------- utilities ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => s == null ? '' : String(s).replace(/\s+/g,' ').trim().toLowerCase();
+const BLANKS = new Set(['','-','–','—','n/a','na','null','none']);
+const isBlank = v => BLANKS.has(norm(v));
+const SUBHDR = new Set(['mandatory','optional','technical','business']);
+const fmtInt = n => n.toLocaleString('en-US');
+const pctNum = (n,d) => d === 0 ? null : Math.round(n/d*1000)/10;
+const fmtPct = (n,d) => { const p = pctNum(n,d); return p === null ? '—' : p + '%'; };
+const CDE_TRUTHY = new Set(['y','yes','true','1','cde','critical','high','mandatory']);
+const normHdr = s => norm(String(s == null ? '' : s).replace(/[_\/]+/g,' '));
+
+const DIMS = ['completeness','uniqueness','timeliness','validity','consistency','accuracy'];
+const DIM_LABEL = {completeness:'Completeness',uniqueness:'Uniqueness',timeliness:'Timeliness',validity:'Validity',consistency:'Consistency',accuracy:'Accuracy'};
+const CDE_DIMS = new Set(['completeness','validity','consistency','accuracy']);
+const TBL_DIMS = new Set(['uniqueness','timeliness']);
+function canonDim(v){
+  const s = norm(v); if(!s) return null;
+  if(s.startsWith('complet')) return 'completeness';
+  if(s.includes('uniq') || s.includes('duplicat')) return 'uniqueness';
+  if(s.includes('timel') || s.includes('fresh') || s.includes('latency')) return 'timeliness';
+  if(s.startsWith('valid') || s.includes('conform') || s.includes('format')) return 'validity';
+  if(s.includes('consist')) return 'consistency';
+  if(s.includes('accura') || s.includes('correct')) return 'accuracy';
+  return null;
+}
+
+/* ---------------- file type config ---------------- */
+const FT = {
+  rulebook: { label:'DQ Rule Catalogue', fields: {
+    dimension:   {label:'DQ Dimension', req:true,  syn:['data quality dimension','dq dimension','quality dimension','dimension','dq dim','rule dimension']},
+    table:       {label:'Table ID', req:true,      syn:['data table id','table id','data asset id (english)','data asset id','table name','data table','dataset name','dataset','entity name','table','entity','physical table','target table']},
+    attribute:   {label:'Attribute / CDE ID', req:true, syn:['attribute id','attribute id (english)','attribute name','cde name','critical data element','column name','field name','data element','attribute','column','field','cde']},
+    sourceSystem:{label:'Source System', req:false, syn:['data source system','source system','data source id (english)','data source id','source system id','system name','source','system','application']},
+    ruleId:      {label:'Rule ID', req:false,      syn:['rule id','dq rule key','rule key','rule ref','rule no','rule number','id']},
+    ruleDesc:    {label:'Rule Name / Description', req:false, syn:['rule name title','rule name','description business definition','rule description','rule statement','rule definition','description']},
+    status:      {label:'Status', req:false,       syn:['status','rule status','is active']},
+  }},
+  attrcat: { label:'Data Attributes Catalog', fields: {
+    table:    {label:'Table ID', req:true,  syn:['data asset id','data asset id (english)','data table id','table id','table name','data table','table','dataset','entity']},
+    attribute:{label:'Attribute ID', req:true, syn:['attribute id (english)','attribute id','attribute name','column name','field name','attribute','column','field','cde name','data element']},
+    cdeFlag:  {label:'CDE Flag (optional)', req:false, syn:['cde flag (y/n)','cde flag','is cde','cde y/n','cde?','cde indicator','critical flag','iscde','cde']},
+  }},
+  tablecat: { label:'Data Tables Catalog', fields: {
+    table:       {label:'Table ID', req:true, syn:['data asset id (english)','data asset id','data table id','table id','table name','data table','table','dataset','entity']},
+    sourceSystem:{label:'Source System (optional)', req:false, syn:['source system','data source system','data source id','system']},
+  }},
+  syscat: { label:'Source System Catalog', fields: {
+    system: {label:'System ID', req:true, syn:['data source id (english)','data source id','source system id','source system','system id','system name','data source','system','source','application']},
+  }},
+};
+
+/* ---------------- header & sheet detection ---------------- */
+function fieldScore(header, syns){
+  const h = normHdr(header);
+  if(!h) return -1;
+  if(h.includes('arabic')) return -1;           // never auto-map Arabic dual columns
+  let best = -1;
+  for(let i=0;i<syns.length;i++){
+    const s = syns[i]; let sc = -1;
+    if(h === s) sc = 1000 - i*10;
+    else if(h.includes(s)) sc = 500 - i*5 - Math.min(80,(h.length - s.length));
+    else if(s.includes(h) && h.length >= 4) sc = 300 - i*5;
+    if(sc > best) best = sc;
+  }
+  return best;
+}
+function detectHeaderRow(rows, type){
+  const fields = Object.values(FT[type].fields);
+  let bestIdx = 0, bestScore = -1;
+  const lim = Math.min(rows.length, 20);
+  for(let r=0;r<lim;r++){
+    const row = rows[r] || [];
+    let score = 0, nonEmpty = 0;
+    for(const cell of row){ if(cell !== '' && cell != null) nonEmpty++; }
+    for(const f of fields){
+      let fb = 0;
+      for(const cell of row){ const sc = fieldScore(cell, f.syn); if(sc > fb) fb = sc; }
+      score += Math.max(0, fb);
+    }
+    score += nonEmpty * 0.1;
+    if(score > bestScore){ bestScore = score; bestIdx = r; }
+  }
+  return {idx: bestIdx, score: bestScore};
+}
+function detectMapping(headers, type){
+  const map = {};
+  const used = new Set();
+  const entries = Object.entries(FT[type].fields);
+  // required fields first so they win contested columns
+  entries.sort((a,b)=>(b[1].req?1:0)-(a[1].req?1:0));
+  for(const [fname, f] of entries){
+    let bi = -1, bs = 29; // threshold
+    headers.forEach((h,i)=>{ if(used.has(i)) return; const sc = fieldScore(h, f.syn); if(sc > bs){ bs = sc; bi = i; } });
+    map[fname] = bi;
+    if(bi >= 0) used.add(bi);
+  }
+  return map;
+}
+function valueBasedDimensionFallback(rows, hdrIdx, map){
+  if(map.dimension >= 0 || !rows.length) return;
+  const sample = rows.slice(hdrIdx+1, hdrIdx+60);
+  const width = Math.max(...sample.map(r=>r.length), 0);
+  let bi = -1, br = 0;
+  for(let c=0;c<width;c++){
+    let hit=0, tot=0;
+    for(const r of sample){ const v = r[c]; if(v==null||v==='') continue; tot++; if(canonDim(v)) hit++; }
+    if(tot >= 5 && hit/tot > 0.6 && hit/tot > br){ br = hit/tot; bi = c; }
+  }
+  if(bi >= 0) map.dimension = bi;
+}
+function sheetPreference(name, hidden){
+  let s = 0; const n = norm(name);
+  if(hidden) s -= 500;
+  if(/old|backup|working|change ?log|copy|archive|guideline|readme|instruction|^sheet ?\d+|^v\d+/.test(n)) s -= 120;
+  if(/final|conso|current|master/.test(n)) s += 80;
+  return s;
+}
+
+/* ---------------- state & parsing ---------------- */
+const state = { files: {rulebook:null, attrcat:null, tablecat:null, syscat:null} };
+
+function sheetRows(wb, name){
+  const ws = wb.Sheets[name];
+  if(!ws) return [];
+  return XLSX.utils.sheet_to_json(ws, {header:1, raw:false, defval:''});
+}
+function hiddenMap(wb){
+  const m = {};
+  (wb.Workbook && wb.Workbook.Sheets || []).forEach(s => { if(s && s.name) m[s.name] = !!s.Hidden; });
+  return m;
+}
+function analyzeSheet(f, sheetName){
+  f.sheetName = sheetName;
+  f.rows = sheetRows(f.wb, sheetName);
+  const det = detectHeaderRow(f.rows, f.type);
+  f.hdrIdx = det.idx;
+  refreshHeaders(f);
+}
+function refreshHeaders(f){
+  const raw = f.rows[f.hdrIdx] || [];
+  f.headers = raw.map((h,i)=> String(h==null?'':h).trim() || colName(i));
+  f.mapping = detectMapping(raw, f.type);
+  if(f.type === 'rulebook') valueBasedDimensionFallback(f.rows, f.hdrIdx, f.mapping);
+  f.dataRows = extractDataRows(f);
+}
+function colName(i){ let s=''; i++; while(i>0){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26);} return 'Column '+s; }
+function extractDataRows(f){
+  const out = [];
+  for(let r=f.hdrIdx+1; r<f.rows.length; r++){
+    const row = f.rows[r] || [];
+    const cells = row.map(norm).filter(c => c !== '');
+    if(!cells.length) continue;
+    if(cells.every(c => SUBHDR.has(c))) continue;   // DMT "Mandatory/Optional", "Technical/Business" sub-header rows
+    out.push(row);
+  }
+  return out;
+}
+async function loadFile(type, file){
+  const st = $('#status-'+type);
+  st.className = 'fstatus'; st.textContent = 'Parsing “'+file.name+'”…';
+  try{
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:'array'});
+    ingestWorkbook(type, wb, file.name);
+  }catch(err){
+    st.className = 'fstatus err';
+    st.textContent = 'Could not parse “'+file.name+'”: '+(err && err.message || err);
+    state.files[type] = null;
+    $('#map-'+type).classList.remove('show');
+  }
+}
+function ingestWorkbook(type, wb, fname){
+  const hid = hiddenMap(wb);
+  let bestName = wb.SheetNames[0], bestScore = -Infinity;
+  for(const name of wb.SheetNames){
+    const rows = sheetRows(wb, name);
+    const det = detectHeaderRow(rows, type);
+    const sc = det.score + sheetPreference(name, hid[name]);
+    if(sc > bestScore){ bestScore = sc; bestName = name; }
+  }
+  const f = state.files[type] = {type, name:fname, wb, hidden:hid};
+  analyzeSheet(f, bestName);
+  renderMapping(type);
+  updateStatus(type);
+  $('#scope-catalog').disabled = !state.files.tablecat;
+}
+function updateStatus(type){
+  const f = state.files[type]; const st = $('#status-'+type);
+  if(!f){ st.className='fstatus'; return; }
+  st.className = 'fstatus ok';
+  st.textContent = '✓ '+f.name+' — sheet “'+f.sheetName+'”, '+fmtInt(f.dataRows.length)+' data rows (header row '+(f.hdrIdx+1)+')';
+}
+function renderMapping(type){
+  const f = state.files[type];
+  const box = $('#map-'+type);
+  if(!f){ box.classList.remove('show'); box.innerHTML=''; return; }
+  let html = '<div class="maprow"><label>Sheet</label><select data-role="sheet">'
+    + f.wb.SheetNames.map(n=>'<option value="'+esc(n)+'"'+(n===f.sheetName?' selected':'')+'>'+esc(n)+(f.hidden[n]?' (hidden)':'')+'</option>').join('')
+    + '</select></div>';
+  html += '<div class="maprow"><label>Header row</label><select data-role="hdr">'
+    + Array.from({length: Math.min(f.rows.length,20)},(_,i)=>'<option value="'+i+'"'+(i===f.hdrIdx?' selected':'')+'>Row '+(i+1)+'</option>').join('')
+    + '</select></div>';
+  for(const [fname, fd] of Object.entries(FT[type].fields)){
+    html += '<div class="maprow"><label>'+esc(fd.label)+(fd.req?' <b>*</b>':'')+'</label><select data-role="field" data-field="'+fname+'">'
+      + '<option value="-1">— not mapped —</option>'
+      + f.headers.map((h,i)=>'<option value="'+i+'"'+(f.mapping[fname]===i?' selected':'')+'>'+esc(h)+'</option>').join('')
+      + '</select></div>';
+  }
+  box.innerHTML = html;
+  box.classList.add('show');
+  box.querySelector('[data-role=sheet]').addEventListener('change', e => { analyzeSheet(f, e.target.value); renderMapping(type); updateStatus(type); });
+  box.querySelector('[data-role=hdr]').addEventListener('change', e => { f.hdrIdx = +e.target.value; refreshHeaders(f); renderMapping(type); updateStatus(type); });
+  box.querySelectorAll('[data-role=field]').forEach(sel => sel.addEventListener('change', e => { f.mapping[e.target.dataset.field] = +e.target.value; }));
+}
+['rulebook','attrcat','tablecat','syscat'].forEach(type => {
+  $('#file-'+type).addEventListener('change', e => { if(e.target.files[0]) loadFile(type, e.target.files[0]); });
+});
+
+/* ---------------- engine ---------------- */
+function getVal(f, row, field){
+  const i = f.mapping[field];
+  return (i == null || i < 0) ? '' : (row[i] == null ? '' : String(row[i]));
+}
+function runEngine(){
+  const rb = state.files.rulebook, ac = state.files.attrcat, tc = state.files.tablecat, sc = state.files.syscat;
+  const thr = {};
+  DIMS.forEach(d => thr[d] = Math.max(0, Math.min(100, parseFloat($('#thr-'+d).value) || 0)));
+  const onlyActive = $('#only-active').checked;
+  const scopeMode = document.querySelector('input[name=scope]:checked').value;
+
+  // --- reference sets ---
+  const sysSet = new Map(); // norm -> display
+  if(sc) for(const r of sc.dataRows){ const v = getVal(sc,r,'system'); if(!isBlank(v)) sysSet.set(norm(v), String(v).trim()); }
+  const catTables = new Map();
+  if(tc) for(const r of tc.dataRows){ const v = getVal(tc,r,'table'); if(!isBlank(v)) catTables.set(norm(v), String(v).trim()); }
+  const attrPairs = new Map();   // "t||a" -> {t,a display}
+  const cdePairs  = new Map();
+  let flagMapped = false, nonCdeCatalogRows = 0;
+  if(ac){
+    flagMapped = ac.mapping.cdeFlag != null && ac.mapping.cdeFlag >= 0;
+    for(const r of ac.dataRows){
+      const t = getVal(ac,r,'table'), a = getVal(ac,r,'attribute');
+      if(isBlank(t) || isBlank(a)) continue;
+      const key = norm(t)+'||'+norm(a);
+      const disp = {t:String(t).trim(), a:String(a).trim()};
+      attrPairs.set(key, disp);
+      if(!flagMapped || CDE_TRUTHY.has(norm(getVal(ac,r,'cdeFlag')))) cdePairs.set(key, disp);
+      else nonCdeCatalogRows++;
+    }
+  }
+
+  // --- rule rows (+ status filter) ---
+  let excludedByStatus = 0;
+  const statusMapped = rb.mapping.status != null && rb.mapping.status >= 0;
+  const rules = [];
+  for(const r of rb.dataRows){
+    if(onlyActive && statusMapped){
+      const s = norm(getVal(rb,r,'status'));
+      if(s !== '' && s !== 'active'){ excludedByStatus++; continue; }
+    }
+    rules.push(r);
+  }
+
+  // --- scope ---
+  const rbTablesAll = new Map();
+  for(const r of rules){ const t = getVal(rb,r,'table'); if(!isBlank(t)) rbTablesAll.set(norm(t), String(t).trim()); }
+  const unknownTables = new Map();
+  if(tc) for(const [k,v] of rbTablesAll) if(!catTables.has(k)) unknownTables.set(k,v);
+  let scopeTables;   // Map norm -> display
+  if(scopeMode === 'catalog' && tc){
+    scopeTables = new Map(catTables);
+  } else {
+    scopeTables = new Map();
+    for(const [k,v] of rbTablesAll) if(!tc || catTables.has(k)) scopeTables.set(k, catTables.get(k) || v);
+  }
+
+  // --- CDE universe ---
+  let cdeSource = 'catalog';
+  let uniPairs = new Map();      // "t||a" -> {t,a}
+  if(ac){
+    for(const [key,disp] of cdePairs) if(scopeTables.has(norm(disp.t))) uniPairs.set(key, disp);
+  } else {
+    cdeSource = 'rulebook';
+    for(const r of rules){
+      const t = getVal(rb,r,'table'), a = getVal(rb,r,'attribute');
+      if(isBlank(t) || isBlank(a)) continue;
+      if(!scopeTables.has(norm(t))) continue;
+      uniPairs.set(norm(t)+'||'+norm(a), {t:String(t).trim(), a:String(a).trim()});
+    }
+  }
+  const cdeByTable = new Map();  // tkey -> Map(akey->disp)
+  for(const [key,disp] of uniPairs){
+    const tk = norm(disp.t);
+    if(!cdeByTable.has(tk)) cdeByTable.set(tk, new Map());
+    cdeByTable.get(tk).set(key, disp);
+  }
+  const totalCDEs = uniPairs.size;
+  const zeroCdeTables = [...scopeTables.keys()].filter(tk => !cdeByTable.has(tk)).map(tk => scopeTables.get(tk));
+
+  // --- coverage pass ---
+  const covCDE = {completeness:new Set(), validity:new Set(), consistency:new Set(), accuracy:new Set()};
+  const covTbl = {uniqueness:new Set(), timeliness:new Set()};
+  const unknownAttrPairs = new Map(), nonCdeRulePairs = new Map();
+  const unknownSystems = new Map(); let unknownSysRules = 0;
+  const unrecognizedDims = new Map();
+  let noTableRules = 0, unknownTableRules = 0;
+  const tableLevelCdeDim = {completeness:0, validity:0, consistency:0, accuracy:0};
+
+  for(const r of rules){
+    const dimRaw = getVal(rb,r,'dimension');
+    const d = canonDim(dimRaw);
+    if(d === null){
+      const k = norm(dimRaw) || '(blank)';
+      unrecognizedDims.set(k, (unrecognizedDims.get(k)||0)+1);
+      continue;
+    }
+    const t = getVal(rb,r,'table');
+    if(isBlank(t)){ noTableRules++; continue; }
+    const tk = norm(t);
+    const s = getVal(rb,r,'sourceSystem');
+    if(sc && !isBlank(s) && !sysSet.has(norm(s))){
+      unknownSystems.set(norm(s), String(s).trim()); unknownSysRules++;
+    }
+    if(!scopeTables.has(tk)){ unknownTableRules++; continue; }
+    const a = getVal(rb,r,'attribute');
+    if(isBlank(a)){
+      if(TBL_DIMS.has(d)) covTbl[d].add(tk);
+      else tableLevelCdeDim[d]++;
+      continue;
+    }
+    const key = tk+'||'+norm(a);
+    if(uniPairs.has(key)){
+      if(CDE_DIMS.has(d)) covCDE[d].add(key);
+      else covTbl[d].add(tk);
+    } else if(ac && attrPairs.has(key)){
+      nonCdeRulePairs.set(key, {t:String(t).trim(), a:String(a).trim()});
+    } else {
+      unknownAttrPairs.set(key, {t:String(t).trim(), a:String(a).trim()});
+    }
+  }
+
+  // --- dimension results ---
+  const res = {};
+  for(const d of ['uniqueness','timeliness']){
+    const cov = covTbl[d].size, n = scopeTables.size;
+    res[d] = {kind:'table', covered:cov, total:n, pct:pctNum(cov,n),
+      pass: n > 0 && (cov/n*100) >= thr[d] - 1e-9,
+      attain: n > 0 ? cov/n*100 : 0,
+      gapTables: [...scopeTables.keys()].filter(tk => !covTbl[d].has(tk)).map(tk => scopeTables.get(tk))};
+  }
+  for(const d of ['completeness','validity','consistency','accuracy']){
+    let passing = 0, applicable = 0; const perTable = [];
+    for(const [tk, disp] of scopeTables){
+      const cdes = cdeByTable.get(tk);
+      if(!cdes || cdes.size === 0) continue;
+      applicable++;
+      let c = 0; for(const key of cdes.keys()) if(covCDE[d].has(key)) c++;
+      const p = c/cdes.size*100;
+      const ok = p >= thr[d] - 1e-9;
+      if(ok) passing++;
+      perTable.push({table:disp, covered:c, total:cdes.size, pct:Math.round(p*10)/10, ok});
+    }
+    perTable.sort((x,y)=> x.pct - y.pct || x.table.localeCompare(y.table));
+    res[d] = {kind:'pertable', coveredCDEs:covCDE[d].size, totalCDEs,
+      cdePct:pctNum(covCDE[d].size, totalCDEs),
+      tablesPassing:passing, tablesApplicable:applicable,
+      pass: applicable > 0 && passing === applicable,
+      attain: applicable > 0 ? passing/applicable*100 : 0, perTable};
+  }
+  const dimsMet = DIMS.filter(d => res[d].pass).length;
+  const composite = Math.round(DIMS.reduce((s,d)=> s + Math.min(100, res[d].attain), 0) / DIMS.length * 10) / 10;
+
+  // --- gap detail for CDE dims ---
+  const gapsByDim = {};
+  for(const d of ['completeness','validity','consistency','accuracy']){
+    const list = [];
+    for(const [tk, cdes] of cdeByTable){
+      for(const [key, disp] of cdes) if(!covCDE[d].has(key)) list.push(disp);
+    }
+    list.sort((x,y)=> x.t.localeCompare(y.t) || x.a.localeCompare(y.a));
+    gapsByDim[d] = list;
+  }
+
+  // --- common checks ---
+  const expT = parseInt($('#exp-tables').value, 10);
+  const expC = parseInt($('#exp-cdes').value, 10);
+  const coveredScopeTables = new Set();
+  for(const [k] of rbTablesAll) if(scopeTables.has(k)) coveredScopeTables.add(k);
+  const checks = {
+    tables: {expected: isNaN(expT)? null : expT, actual: coveredScopeTables.size,
+             referenced: rbTablesAll.size, unknown: unknownTables.size,
+             pass: isNaN(expT) ? null : coveredScopeTables.size === expT},
+    cdes:   {expected: isNaN(expC)? null : expC, actual: totalCDEs,
+             pass: isNaN(expC) ? null : totalCDEs === expC},
+  };
+  const findingsCount = unknownTables.size + unknownAttrPairs.size + unknownSystems.size;
+  const ready = dimsMet === 6 && checks.tables.pass !== false && checks.cdes.pass !== false;
+
+  return {res, dimsMet, composite, checks, ready, thr, scopeMode, cdeSource,
+    scopeTables, totalCDEs, zeroCdeTables, gapsByDim,
+    unknownTables, unknownAttrPairs, nonCdeRulePairs, unknownSystems, unknownSysRules,
+    unrecognizedDims, noTableRules, unknownTableRules, tableLevelCdeDim,
+    excludedByStatus, activeRules: rules.length,
+    catalog:{systems:sysSet.size, tables:catTables.size, attrPairs:attrPairs.size, cdePairs:cdePairs.size, nonCdeCatalogRows},
+    hasAttrCat:!!ac, hasTableCat:!!tc, hasSysCat:!!sc};
+}
+
+/* ---------------- run & render ---------------- */
+let lastResult = null;
+$('#btn-run').addEventListener('click', () => {
+  const msg = $('#run-msg'); msg.textContent = '';
+  if(typeof XLSX === 'undefined'){ msg.textContent = 'The Excel engine (SheetJS) failed to load — an internet connection is needed the first time this page opens.'; return; }
+  const problems = [];
+  if(!state.files.rulebook) problems.push('• Upload the DQ Rule Catalogue (required).');
+  else for(const [fn, fd] of Object.entries(FT.rulebook.fields))
+    if(fd.req && (state.files.rulebook.mapping[fn] == null || state.files.rulebook.mapping[fn] < 0))
+      problems.push('• Rule Catalogue: map the “'+fd.label+'” column.');
+  for(const type of ['attrcat','tablecat','syscat']){
+    const f = state.files[type]; if(!f) continue;
+    for(const [fn, fd] of Object.entries(FT[type].fields))
+      if(fd.req && (f.mapping[fn] == null || f.mapping[fn] < 0))
+        problems.push('• '+FT[type].label+': map the “'+fd.label+'” column.');
+  }
+  if(problems.length){ msg.textContent = problems.join('\n'); return; }
+  lastResult = runEngine();
+  renderResults(lastResult);
+  $('#results').style.display = 'block';
+  $('#results').scrollIntoView({behavior:'smooth'});
+});
+
+function chip(pass, na){
+  if(na) return '<span class="chip na">— N/A</span>';
+  return pass ? '<span class="chip pass">✓ PASS</span>' : '<span class="chip fail">✕ FAIL</span>';
+}
+function meterColor(res, d, R){
+  if(res.pass) return 'var(--good)';
+  const a = Math.min(100, res.attain), t = R.thr[d];
+  return (t > 0 && a >= t*0.85) ? 'var(--warn)' : 'var(--crit)';
+}
+const REQ_TEXT = R => ({
+  completeness: R.thr.completeness+'% CDEs with rules / table',
+  uniqueness:  '≥1 rule per table',
+  timeliness:  '≥1 rule per table',
+  validity:    '≥'+R.thr.validity+'% CDEs with rules / table',
+  consistency: '≥'+R.thr.consistency+'% CDEs with rules / table',
+  accuracy:    '≥'+R.thr.accuracy+'% CDEs with rules / table',
+});
+function renderResults(R){
+  const lbl = $('#sprint-label').value.trim();
+  $('#b-scope-n').textContent = fmtInt(R.scopeTables.size);
+  $('#b-sub').textContent = (lbl ? lbl + ' — ' : '') + 'DQ rules vs datasets in scope · ' + fmtInt(R.activeRules) + ' rules evaluated · ' + fmtInt(R.totalCDEs) + ' CDEs';
+  $('#dims-met').textContent = R.dimsMet;
+  $('#composite').textContent = R.composite + '%';
+  const badge = $('#overall-badge');
+  badge.className = 'badge ' + (R.ready ? 'ready' : 'notready');
+  badge.innerHTML = R.ready ? '✓ READY FOR SUBMISSION' : '✕ NOT READY';
+
+  const req = REQ_TEXT(R);
+  $('#tiles').innerHTML = DIMS.map(d => {
+    const r = R.res[d];
+    let pctTxt, detail, na = false;
+    if(r.kind === 'table'){
+      pctTxt = r.pct === null ? '—' : r.pct + '%';
+      na = r.total === 0;
+      detail = fmtInt(r.covered)+' / '+fmtInt(r.total)+' tables covered';
+    } else {
+      const tp = pctNum(r.tablesPassing, r.tablesApplicable);
+      pctTxt = tp === null ? '—' : tp + '%';
+      na = r.tablesApplicable === 0;
+      detail = fmtInt(r.tablesPassing)+' / '+fmtInt(r.tablesApplicable)+' tables meet ≥'+R.thr[d]+'% · CDE coverage '+(r.cdePct===null?'—':r.cdePct+'%');
+    }
+    const width = Math.min(100, Math.max(0, r.attain));
+    return '<div class="tile" data-testid="tile-'+d+'">'
+      + '<div class="tname">'+DIM_LABEL[d]+'</div>'
+      + '<div class="treq">'+esc(req[d])+'</div>'
+      + '<div class="tile-pct">'+pctTxt+'</div>'
+      + '<div class="tile-detail">'+detail+'</div>'
+      + '<div class="meter"><i style="width:'+width+'%;background:'+meterColor(r,d,R)+'"></i></div>'
+      + '<div class="tile-status">'+chip(r.pass, na)+'</div>'
+      + '</div>';
+  }).join('');
+
+  // common checks
+  const c = R.checks;
+  const rowHtml = (label, value, pass) =>
+    '<div class="checkrow"><span>'+label+'</span><span style="display:flex;gap:10px;align-items:center"><span class="cv">'+value+'</span>'
+    + (pass === null ? '<span class="chip na">not provided</span>' : chip(pass)) + '</span></div>';
+  let ch = rowHtml('Tables covered by rule book (in scope)'+(c.tables.expected!==null?' vs expected '+fmtInt(c.tables.expected):''),
+                   fmtInt(c.tables.actual)+(c.tables.expected!==null?' / '+fmtInt(c.tables.expected):''), c.tables.pass, 'check-tables');
+  ch = '<div data-testid="check-tables">'+ch+'</div>';
+  ch += '<div data-testid="check-cdes">'+rowHtml('CDE universe'+(c.cdes.expected!==null?' vs expected '+fmtInt(c.cdes.expected):''),
+                   fmtInt(c.cdes.actual)+(c.cdes.expected!==null?' / '+fmtInt(c.cdes.expected):''), c.cdes.pass)+'</div>';
+  ch += rowHtml('Distinct tables referenced in rule book', fmtInt(c.tables.referenced)+(c.tables.unknown?' ('+fmtInt(c.tables.unknown)+' unknown)':''), c.tables.unknown === 0 ? true : false);
+  $('#common-checks').innerHTML = ch;
+
+  // findings
+  const fc = R.unknownTables.size + R.unknownAttrPairs.size + R.unknownSystems.size;
+  $('#findings-count').textContent = fc ? '('+fmtInt(fc)+')' : '(0)';
+  let fh = '';
+  const pills = (m, fmt) => [...m.values()].slice(0,40).map(v=>'<span class="pill mono">'+esc(fmt(v))+'</span>').join('') + (m.size>40 ? ' <span class="cnt">+'+fmtInt(m.size-40)+' more (see export)</span>' : '');
+  if(!R.hasTableCat && !R.hasSysCat && !R.hasAttrCat) fh = '<p style="color:var(--muted)">No catalogs uploaded — cross-checks skipped.</p>';
+  else {
+    fh += '<ul class="flist">';
+    if(R.hasTableCat) fh += '<li><b>'+fmtInt(R.unknownTables.size)+'</b> rule-book table(s) not in tables catalog '+(R.unknownTables.size?'<span class="cnt">('+fmtInt(R.unknownTableRules)+' rules ignored)</span><br>'+pills(R.unknownTables, v=>v):'')+'</li>';
+    if(R.hasAttrCat) fh += '<li><b>'+fmtInt(R.unknownAttrPairs.size)+'</b> rule-book attribute reference(s) not in attributes catalog'+(R.unknownAttrPairs.size?'<br>'+pills(R.unknownAttrPairs, v=>v.t+'.'+v.a):'')+'</li>';
+    if(R.hasSysCat) fh += '<li><b>'+fmtInt(R.unknownSystems.size)+'</b> source system(s) not in system catalog '+(R.unknownSystems.size?'<span class="cnt">('+fmtInt(R.unknownSysRules)+' rules affected)</span><br>'+pills(R.unknownSystems, v=>v):'')+'</li>';
+    if(R.hasAttrCat && R.nonCdeRulePairs.size) fh += '<li><b>'+fmtInt(R.nonCdeRulePairs.size)+'</b> rule(s) on catalogued attributes not flagged as CDE (do not count toward coverage)</li>';
+    fh += '</ul>';
+  }
+  $('#findings').innerHTML = fh;
+
+  // warnings
+  const w = [];
+  if(R.cdeSource === 'rulebook') w.push('No attributes catalog uploaded — the CDE universe was derived from the rule book itself, so completeness-style coverage is self-referential. Upload B.1.3 for a true check.');
+  if(!R.hasTableCat) w.push('No tables catalog uploaded — table references not validated; sprint scope taken from the rule book as-is.');
+  const tl = Object.entries(R.tableLevelCdeDim).filter(([,n])=>n>0);
+  if(tl.length) w.push(tl.map(([d,n])=>fmtInt(n)+' dataset-level '+DIM_LABEL[d]+' rule(s)').join(', ')+' — table-scoped rules (blank/“-” attribute) do not count toward CDE coverage.');
+  if(R.unrecognizedDims.size) w.push('Unrecognized DQ dimension values (not scored): '+[...R.unrecognizedDims.entries()].map(([k,n])=>'“'+esc(k)+'” ×'+fmtInt(n)).join(', '));
+  if(R.excludedByStatus) w.push(fmtInt(R.excludedByStatus)+' rule(s) excluded because Status ≠ Active.');
+  if(R.noTableRules) w.push(fmtInt(R.noTableRules)+' rule(s) skipped — no table ID.');
+  if(R.zeroCdeTables.length) w.push(fmtInt(R.zeroCdeTables.length)+' in-scope table(s) have no CDEs in the universe (N/A for per-table thresholds): '+R.zeroCdeTables.slice(0,12).map(esc).join(', ')+(R.zeroCdeTables.length>12?' …':''));
+  if(R.catalog.nonCdeCatalogRows) w.push(fmtInt(R.catalog.nonCdeCatalogRows)+' catalog attribute(s) not CDE-flagged were excluded from the universe.');
+  if(R.scopeMode === 'catalog') w.push('Scope mode: all '+fmtInt(R.scopeTables.size)+' tables from the tables catalog.');
+  $('#warnings').innerHTML = w.length ? w.map(x=>'<li>'+x+'</li>').join('') : '<li style="color:var(--muted)">None.</li>';
+
+  // gaps
+  let gh = '';
+  const gapChip = r => chip(r.pass, (r.kind==='pertable' ? r.tablesApplicable===0 : r.total===0));
+  for(const d of DIMS){
+    const r = R.res[d];
+    let body = '', summaryNote = '';
+    if(r.kind === 'table'){
+      summaryNote = r.gapTables.length ? fmtInt(r.gapTables.length)+' table(s) missing a rule' : 'no gaps';
+      body = r.gapTables.length
+        ? '<p>Tables without any '+DIM_LABEL[d]+' rule:</p>'+r.gapTables.map(t=>'<span class="pill mono">'+esc(t)+'</span>').join('')
+        : '<p>Every in-scope table has at least one '+DIM_LABEL[d]+' rule. ✓</p>';
+    } else {
+      const failing = r.perTable.filter(x=>!x.ok);
+      summaryNote = failing.length ? fmtInt(failing.length)+' of '+fmtInt(r.tablesApplicable)+' table(s) below '+R.thr[d]+'%' : 'all tables meet the threshold';
+      if(!failing.length) body = '<p>All '+fmtInt(r.tablesApplicable)+' applicable tables meet the ≥'+R.thr[d]+'% threshold. ✓</p>';
+      else body = '<p>Tables below the ≥'+R.thr[d]+'% threshold (worst first) — uncovered CDEs are listed in the Excel export:</p>'
+        + '<table class="gt"><thead><tr><th>Table</th><th>CDEs covered</th><th>%</th><th>Status</th></tr></thead><tbody>'
+        + failing.map(x=>'<tr><td class="mono">'+esc(x.table)+'</td><td>'+x.covered+' / '+x.total+'</td><td class="bad">'+x.pct+'%</td><td class="bad">below target</td></tr>').join('')
+        + '</tbody></table>';
+    }
+    gh += '<details class="gap" data-testid="gap-'+d+'"><summary>'+DIM_LABEL[d]+' <span style="color:var(--muted);font-weight:400">— '+summaryNote+'</span>'+gapChip(r)+'</summary><div class="gbody">'+body+'</div></details>';
+  }
+  $('#gaps').innerHTML = gh;
+}
+
+/* ---------------- export ---------------- */
+$('#btn-export').addEventListener('click', () => {
+  if(!lastResult) return;
+  const R = lastResult;
+  const wb = XLSX.utils.book_new();
+  const lbl = $('#sprint-label').value.trim() || 'DQ Compliance Check';
+  const req = REQ_TEXT(R);
+  const stat = p => p === null ? 'N/A' : (p ? 'PASS' : 'FAIL');
+
+  const sc = [['DQ Rule Book Compliance Scorecard'],[lbl],['Generated', new Date().toLocaleString()],[],
+    ['Dimension','Requirement','Result','Detail','Status']];
+  for(const d of DIMS){
+    const r = R.res[d];
+    if(r.kind === 'table') sc.push([DIM_LABEL[d], req[d], (r.pct===null?'—':r.pct+'%'), r.covered+' / '+r.total+' tables covered', stat(r.pass)]);
+    else sc.push([DIM_LABEL[d], req[d], r.tablesPassing+' / '+r.tablesApplicable+' tables ≥ '+R.thr[d]+'%', 'CDE coverage: '+(r.cdePct===null?'—':r.cdePct+'%'), stat(r.pass)]);
+  }
+  sc.push([], ['Dimension targets met', R.dimsMet+' / 6'], ['Composite coverage', R.composite+'%'],
+    ['Overall', R.ready ? 'READY FOR SUBMISSION' : 'NOT READY']);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sc), 'Scorecard');
+
+  const cc = [['Check','Expected','Actual','Status'],
+    ['Sprint table count', R.checks.tables.expected ?? 'not provided', R.checks.tables.actual, stat(R.checks.tables.pass)],
+    ['Sprint CDE count', R.checks.cdes.expected ?? 'not provided', R.checks.cdes.actual, stat(R.checks.cdes.pass)],
+    ['Distinct tables referenced in rule book','', R.checks.tables.referenced, ''],
+    ['Rule-book tables unknown to catalog','0', R.unknownTables.size, R.unknownTables.size===0?'PASS':'FAIL'],
+    ['Rules evaluated (after status filter)','', R.activeRules,''],
+    ['Rules excluded by status filter','', R.excludedByStatus,''],
+    ['CDE universe source','attributes catalog', R.cdeSource === 'catalog' ? 'attributes catalog' : 'rule book (self-referential)', R.cdeSource==='catalog'?'PASS':'WARN']];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cc), 'Common Checks');
+
+  const pt = [['Table','CDEs','Completeness covered','Completeness %','Completeness status','Validity covered','Validity %','Validity status','Consistency covered','Consistency %','Consistency status','Accuracy covered','Accuracy %','Accuracy status','Has Uniqueness rule','Has Timeliness rule']];
+  const per = {}; for(const d of ['completeness','validity','consistency','accuracy']){ per[d] = new Map(R.res[d].perTable.map(x=>[norm(x.table), x])); }
+  for(const [tk, disp] of R.scopeTables){
+    const c = per.completeness.get(tk), v = per.validity.get(tk), co = per.consistency.get(tk), a = per.accuracy.get(tk);
+    pt.push([disp, c ? c.total : 0,
+      c?c.covered:'', c?c.pct:'', c?(c.ok?'PASS':'FAIL'):'N/A',
+      v?v.covered:'', v?v.pct:'', v?(v.ok?'PASS':'FAIL'):'N/A',
+      co?co.covered:'', co?co.pct:'', co?(co.ok?'PASS':'FAIL'):'N/A',
+      a?a.covered:'', a?a.pct:'', a?(a.ok?'PASS':'FAIL'):'N/A',
+      R.res.uniqueness.gapTables.includes(disp)?'NO':'YES',
+      R.res.timeliness.gapTables.includes(disp)?'NO':'YES']);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pt), 'Per-Table Breakdown');
+
+  const gd = [['Dimension','Table','Attribute / CDE','Issue']];
+  for(const d of ['completeness','validity','consistency','accuracy'])
+    R.gapsByDim[d].forEach(g => gd.push([DIM_LABEL[d], g.t, g.a, 'CDE has no '+DIM_LABEL[d]+' rule']));
+  for(const d of ['uniqueness','timeliness'])
+    R.res[d].gapTables.forEach(t => gd.push([DIM_LABEL[d], t, '', 'Table has no '+DIM_LABEL[d]+' rule']));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(gd), 'Gap Detail');
+
+  const fd = [['Type','Table','Attribute','Value','Note']];
+  R.unknownTables.forEach(v => fd.push(['Unknown table', v, '', '', 'Referenced in rule book, not in tables catalog']));
+  R.unknownAttrPairs.forEach(v => fd.push(['Unknown attribute', v.t, v.a, '', 'Referenced in rule book, not in attributes catalog']));
+  R.unknownSystems.forEach(v => fd.push(['Unknown source system', '', '', v, 'Referenced in rule book, not in system catalog']));
+  R.nonCdeRulePairs.forEach(v => fd.push(['Rule on non-CDE attribute', v.t, v.a, '', 'Attribute exists but is not CDE-flagged']));
+  [...R.unrecognizedDims.entries()].forEach(([k,n]) => fd.push(['Unrecognized dimension', '', '', k, n+' rule(s) not scored']));
+  if(R.tableLevelCdeDim.completeness) fd.push(['Dataset-level completeness rules','','','', R.tableLevelCdeDim.completeness+' rule(s) — not counted toward CDE coverage']);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(fd), 'Findings');
+
+  const files = ['rulebook','attrcat','tablecat','syscat'].map(t => {
+    const f = state.files[t];
+    return [FT[t] ? FT[t].label : t, f ? f.name : '(not uploaded)', f ? f.sheetName : '', f ? f.dataRows.length : ''];
+  });
+  const inp = [['Input','File','Sheet','Data rows'], ...files, [],
+    ['Setting','Value'], ['Sprint label', lbl], ['Scope mode', R.scopeMode],
+    ['Expected tables', R.checks.tables.expected ?? ''], ['Expected CDEs', R.checks.cdes.expected ?? ''],
+    ['Only Active rules', $('#only-active').checked ? 'Yes':'No'],
+    ...DIMS.map(d => ['Threshold — '+DIM_LABEL[d], R.thr[d]+'%'])];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(inp), 'Inputs & Settings');
+
+  XLSX.writeFile(wb, 'DQ_Compliance_Report_'+new Date().toISOString().slice(0,10)+'.xlsx');
+});
+
+/* ---------------- demo & template ---------------- */
+const DEMO = (() => {
+  const rules = [];
+  let id = 1;
+  const add = (dim, t, a, sys, desc) => rules.push(['R'+String(id++).padStart(3,'0'), dim, t, a, sys, desc || (dim+' check on '+t+(a?'.'+a:''))]);
+  // Completeness: 11 of 13 CDEs (missing CUSTOMER.EMAIL, SHIPMENT.SHIP_DATE)
+  [['CUSTOMER','CUST_ID','SAP'],['CUSTOMER','CUST_NAME','MAINFRAME'],['CUSTOMER','DOB','SAP'],
+   ['ORDER','ORDER_ID','SAP'],['ORDER','ORDER_DATE','SAP'],['ORDER','AMOUNT','SAP'],
+   ['PRODUCT','PROD_ID','CRM'],['PRODUCT','PROD_NAME','CRM'],['PRODUCT','CATEGORY','CRM'],['PRODUCT','PRICE','CRM'],
+   ['SHIPMENT','SHIP_ID','CRM']].forEach(([t,a,s]) => add('Completeness', t, a, s));
+  add('Completeness','CUSTOMER','PHONE','SAP');            // non-CDE attribute
+  add('Completeness','LEGACY_X','FOO','SAP');               // unknown table
+  add('Uniqueness','CUSTOMER','CUST_ID','SAP');
+  add('Uniqueness','ORDER','ORDER_ID','SAP');
+  add('Uniqueness','PRODUCT','PROD_ID','CRM');              // SHIPMENT missing
+  ['CUSTOMER','ORDER','PRODUCT','SHIPMENT'].forEach(t => add('Timeliness', t, '-', t==='PRODUCT'||t==='SHIPMENT'?'CRM':'SAP','Refresh within 1 day'));
+  [['CUSTOMER','CUST_ID'],['CUSTOMER','CUST_NAME'],['CUSTOMER','EMAIL'],['CUSTOMER','DOB'],
+   ['ORDER','ORDER_ID'],['ORDER','ORDER_DATE'],['ORDER','AMOUNT'],
+   ['PRODUCT','PROD_ID'],['PRODUCT','PROD_NAME'],['PRODUCT','CATEGORY'],
+   ['SHIPMENT','SHIP_ID'],['SHIPMENT','SHIP_DATE']].forEach(([t,a]) => add('Validity', t, a, t==='PRODUCT'||t==='SHIPMENT'?'CRM':'SAP'));
+  add('Validity','PRODUCT','WEIGHT','CRM');                 // unknown attribute
+  [['CUSTOMER','CUST_ID'],['CUSTOMER','CUST_NAME'],['ORDER','ORDER_ID'],['PRODUCT','PROD_ID'],['PRODUCT','PROD_NAME'],['SHIPMENT','SHIP_ID']]
+    .forEach(([t,a]) => add('Consistency', t, a, t==='PRODUCT'||t==='SHIPMENT'?'CRM':'SAP'));
+  [['CUSTOMER','CUST_ID'],['CUSTOMER','EMAIL'],['ORDER','ORDER_ID'],['ORDER','AMOUNT'],['PRODUCT','PROD_ID'],['PRODUCT','PRICE'],['SHIPMENT','SHIP_ID']]
+    .forEach(([t,a]) => add('Accuracy', t, a, t==='PRODUCT'||t==='SHIPMENT'?'CRM':'SAP'));
+  add('Integrity','CUSTOMER','CUST_ID','SAP');              // unrecognized dimension
+  const rulebook = [['Rule ID','DQ Dimension','Table Name','Attribute Name','Source System','Rule Description'],
+    ...rules.map(r => [r[0], r[1], r[2], r[3], r[4], r[5]])];
+  const attrs = [['Table Name','Attribute Name','CDE Flag (Y/N)'],
+    ['CUSTOMER','CUST_ID','Y'],['CUSTOMER','CUST_NAME','Y'],['CUSTOMER','EMAIL','Y'],['CUSTOMER','DOB','Y'],['CUSTOMER','PHONE','N'],
+    ['ORDER','ORDER_ID','Y'],['ORDER','ORDER_DATE','Y'],['ORDER','AMOUNT','Y'],
+    ['PRODUCT','PROD_ID','Y'],['PRODUCT','PROD_NAME','Y'],['PRODUCT','CATEGORY','Y'],['PRODUCT','PRICE','Y'],
+    ['SHIPMENT','SHIP_ID','Y'],['SHIPMENT','SHIP_DATE','Y']];
+  const tables = [['Table Name','Source System'],['CUSTOMER','SAP'],['ORDER','SAP'],['PRODUCT','CRM'],['SHIPMENT','CRM']];
+  const sys = [['Source System ID'],['SAP'],['CRM'],['GIS']];
+  return {rulebook, attrs, tables, sys};
+})();
+function aoaToWb(aoa, sheetName){
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), sheetName);
+  return wb;
+}
+$('#btn-demo').addEventListener('click', () => {
+  if(typeof XLSX === 'undefined'){ $('#run-msg').textContent = 'SheetJS not loaded yet — check internet and retry.'; return; }
+  ingestWorkbook('rulebook', aoaToWb(DEMO.rulebook,'DQ Rules'), 'demo_rulebook.xlsx');
+  ingestWorkbook('attrcat', aoaToWb(DEMO.attrs,'Attributes'), 'demo_attributes.xlsx');
+  ingestWorkbook('tablecat', aoaToWb(DEMO.tables,'Tables'), 'demo_tables.xlsx');
+  ingestWorkbook('syscat', aoaToWb(DEMO.sys,'Systems'), 'demo_systems.xlsx');
+  $('#exp-tables').value = 4; $('#exp-cdes').value = 13;
+  $('#sprint-label').value = 'Demo Sprint';
+  $('#btn-run').click();
+});
+$('#btn-template').addEventListener('click', () => {
+  if(typeof XLSX === 'undefined') return;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    ['ReadMe — DQ Checker input template'],
+    ['This workbook shows the minimal generic columns the checker expects. Your own DMT-format files (B.1.1 / B.1.2 / B.1.3 / C.2.1) also work as-is — columns are auto-detected and can be remapped in the UI.'],
+    ['Sheet','Purpose'],
+    ['RuleBook','One row per DQ rule. Dimension values: Completeness, Uniqueness, Timeliness, Validity, Consistency, Accuracy. Use "-" or blank attribute for dataset-level rules.'],
+    ['AttributeCatalog','CDE universe: one row per table+attribute; CDE Flag Y/N optional (all rows count as CDEs if omitted).'],
+    ['TableCatalog','Valid table IDs (sprint/phase inventory).'],
+    ['SourceSystemCatalog','Valid source system IDs.'],
+  ]), 'ReadMe');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(DEMO.rulebook.slice(0,3)), 'RuleBook');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(DEMO.attrs.slice(0,3)), 'AttributeCatalog');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(DEMO.tables.slice(0,3)), 'TableCatalog');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(DEMO.sys.slice(0,2)), 'SourceSystemCatalog');
+  XLSX.writeFile(wb, 'DQ_Checker_Input_Template.xlsx');
+});
+window.addEventListener('load', () => {
+  if(typeof XLSX === 'undefined')
+    $('#run-msg').textContent = 'Warning: the Excel engine (SheetJS CDN) did not load. Connect to the internet and refresh once — after that the page is cached by most browsers.';
+});
+</script>
+</body>
+</html>
